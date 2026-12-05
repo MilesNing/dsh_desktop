@@ -1,18 +1,24 @@
 /**
- * Witch-trial theme — browser half.
+ * Witch-trial theme — browser half, texture edition.
  *
- * Paints the web client with the ink / stone-white / crimson palette sampled
- * from the reference UI art, and adds three original ornaments:
+ * Four seats, none of which paint over text:
  *
- *   - `shell.overlay` (root list, click-through): corner scales-of-judgment
- *     marks, a thin inset frame, ink blots and a bottom ink-wash band.
- *   - `conversation.composer.dock`: a small magic-diamond seal below the
- *     composer.
+ *   - `conversation.hero.frame` wraps the scrolling transcript and paints the
+ *     paper, diamond screen-tone and magic ring at `z-index: -1` — above the
+ *     Conversation background, below all content. On the blank home it also
+ *     shows the title logo as a faint watermark. The wrapped children are
+ *     rendered unchanged, so layout and typography stay the host's.
+ *   - `shell.overlay` (click-through, root list) draws the ink edge strips at
+ *     the window border.
+ *   - `shell.bottom` (empty by default) holds the 56px ink-wash footer band
+ *     with the debate stamps, the book divider and the magic badge. It is a
+ *     layout strip of its own and hides below 768px.
+ *   - `conversation.composer.dock` shows the 22px magic-diamond seal.
  *
- * Everything here is visual only. Tokens are stacked through
- * `ctx.theme.overrideTokens`, which composes with the host light/dark scheme
- * and is removed on unload; the ornament stylesheet and both slot entries are
- * registered as effects, so disabling the bundle restores the stock look.
+ * Every image is a package asset served from `/plugins/<pkg>/assets/`; the
+ * generated ASSETS map below carries content-hashed names. Each background
+ * keeps a gradient fallback, and images hide themselves when they fail, so a
+ * missing asset degrades to a plain ink frame instead of a broken page.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-theme-witch-trial',
@@ -183,121 +189,201 @@ window.__ModuleLoader__.load({
       '--dsw-specific-menu': p('rgba(250, 247, 242, 0.72)', 'rgba(26, 23, 23, 0.72)'),
     };
 
-    /** Seal of judgment: beam, post, two pans and a hanging diamond. */
-    const CORNER_PATHS = [
-      'M95 9H34Q9 9 9 34V95',
-      'M66 21 75 30 66 39 57 30Z',
-      'M59 44v12',
-      'M42 56H76',
-      'M42 56 34 64M42 56 50 64',
-      'M34 64Q42 76 50 64',
-      'M76 56 68 64M76 56 84 64',
-      'M68 64Q76 76 84 64',
-      'M52 72h14',
-    ];
-
-    /** Bottom brush edge: an irregular ink wash with a few detached drops. */
-    const BAND_PATH = 'M0 64V30C60 24 110 38 170 30C230 22 280 40 340 32C400 24 450 42 510 30C570 18 620 38 680 30C740 22 790 40 850 32C910 24 960 40 1020 30C1080 20 1140 36 1200 28V64Z';
-    const BAND_DROPS = [
-      [86, 18, 2.2],
-      [248, 12, 1.6],
-      [404, 20, 2.6],
-      [562, 10, 1.8],
-      [718, 17, 2.1],
-      [902, 12, 1.5],
-      [1064, 16, 2.4],
-    ];
-
-    /** Loose ink blot used as a faint page watermark. */
-    const BLOT_PATH = 'M18 66C10 44 34 22 62 24C84 8 122 12 134 30C158 28 178 44 172 62C190 78 168 100 142 96C120 112 86 108 74 94C48 100 24 88 18 66Z';
+    // @assets-begin
+    const ASSETS = {
+      edgeTop: 'plugins/dsh-theme-witch-trial/assets/edgeTop-e6ad1a16cf7b.webp',
+      edgeSide: 'plugins/dsh-theme-witch-trial/assets/edgeSide-5132cf31ad05.webp',
+      band: 'plugins/dsh-theme-witch-trial/assets/band-5a318dd09729.webp',
+      paper: 'plugins/dsh-theme-witch-trial/assets/paper-1af7c94a3557.webp',
+      tone: 'plugins/dsh-theme-witch-trial/assets/tone-181356224081.webp',
+      ring: 'plugins/dsh-theme-witch-trial/assets/ring-38ae6569e84a.webp',
+      logo: 'plugins/dsh-theme-witch-trial/assets/logo-f17239a4eae5.webp',
+      libra: 'plugins/dsh-theme-witch-trial/assets/libra-82061f35e511.webp',
+      book: 'plugins/dsh-theme-witch-trial/assets/book-f0b84681f2a0.webp',
+      flame: 'plugins/dsh-theme-witch-trial/assets/flame-d11d1401d9e9.webp',
+      magic: 'plugins/dsh-theme-witch-trial/assets/magic-a493f04485de.webp',
+      magicBand: 'plugins/dsh-theme-witch-trial/assets/magicBand-831505fb078b.webp',
+    };
+    // @assets-end
 
     const CSS = `
 :root {
   --wt-mark: rgba(163, 10, 31, 0.45);
   --wt-gold: rgba(138, 90, 0, 0.50);
-  --wt-ink: rgba(12, 9, 10, 0.16);
-  --wt-wash: rgba(60, 45, 40, 0.06);
   --wt-vignette: rgba(60, 45, 40, 0.10);
-  --wt-indigo: #293a78;
-  --wt-indigo-ink: #e8edf9;
+  --wt-blot: rgba(60, 45, 40, 0.07);
 }
 body[data-ds-dark-theme] {
   --wt-mark: rgba(205, 5, 35, 0.55);
   --wt-gold: rgba(184, 145, 47, 0.55);
-  --wt-ink: rgba(0, 0, 0, 0.55);
-  --wt-wash: rgba(0, 0, 0, 0.35);
   --wt-vignette: rgba(0, 0, 0, 0.45);
-  --wt-indigo: #2b3a7a;
-  --wt-indigo-ink: #e8edf9;
+  --wt-blot: rgba(0, 0, 0, 0.30);
 }
-.wt-theme-root {
+
+/* Frame-wide edge strips: window border only, never content. */
+.wt-overlay {
   position: fixed;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
+.wt-edge {
+  position: absolute;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  opacity: 0.9;
+}
+.wt-edge-top {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  background-image: url("${ASSETS.edgeTop}"), linear-gradient(180deg, rgba(6, 6, 6, 0.85), rgba(6, 6, 6, 0));
+}
+.wt-edge-left {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  background-image: url("${ASSETS.edgeSide}"), linear-gradient(90deg, rgba(6, 6, 6, 0.8), rgba(6, 6, 6, 0));
+}
+.wt-edge-right {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 6px;
+  transform: scaleX(-1);
+  background-image: url("${ASSETS.edgeSide}"), linear-gradient(90deg, rgba(6, 6, 6, 0.8), rgba(6, 6, 6, 0));
+}
+body[data-ds-dark-theme] .wt-edge {
+  filter: invert(1) brightness(1.15);
+  opacity: 0.28;
+}
 .wt-vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(120% 100% at 50% 42%, transparent 58%, var(--wt-vignette) 100%);
+  background: radial-gradient(120% 100% at 50% 42%, transparent 62%, var(--wt-vignette) 100%);
 }
-.wt-frame-line {
-  position: absolute;
-  inset: 10px;
-  border: 1px solid var(--wt-mark);
-  border-radius: 10px;
-  opacity: 0.35;
-}
-.wt-frame-line::after {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border: 1px solid var(--wt-gold);
-  border-radius: 8px;
-  opacity: 0.35;
-}
-.wt-corner {
-  position: absolute;
-  width: 96px;
-  height: 96px;
-  color: var(--wt-mark);
-  opacity: 0.75;
-}
-.wt-corner-nw { top: 4px; left: 4px; }
-.wt-corner-ne { top: 4px; right: 4px; transform: scaleX(-1); }
-.wt-corner-sw { bottom: 4px; left: 4px; transform: scaleY(-1); }
-.wt-corner-se { bottom: 4px; right: 4px; transform: scale(-1, -1); }
 .wt-blot {
   position: absolute;
-  color: var(--wt-wash);
-  display: block;
+  left: -80px;
+  bottom: 60px;
+  width: 420px;
+  height: 260px;
+  opacity: 0.8;
+  background: radial-gradient(closest-side, var(--wt-blot), transparent 72%);
 }
-.wt-blot-a { left: -70px; bottom: -50px; width: 420px; }
-.wt-blot-b { right: -60px; top: -40px; width: 300px; transform: rotate(160deg); }
-.wt-band {
+
+/* Transcript backdrop: behind every glyph, above the Conversation background. */
+.wt-hero-layer { display: contents; }
+.wt-hero-paper,
+.wt-hero-tone,
+.wt-hero-ring,
+.wt-hero-logo {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100%;
-  height: 64px;
-  display: block;
+  z-index: -1;
+  pointer-events: none;
 }
+.wt-hero-paper {
+  inset: 0;
+  background-image: url("${ASSETS.paper}");
+  background-position: center;
+  background-size: cover;
+  opacity: 0.10;
+}
+.wt-hero-tone {
+  inset: 0;
+  background-image: url("${ASSETS.tone}");
+  background-size: 256px 256px;
+  background-repeat: repeat;
+  opacity: 0.05;
+  -webkit-mask-image: radial-gradient(76% 72% at 50% 45%, transparent 30%, #000 100%);
+  mask-image: radial-gradient(76% 72% at 50% 45%, transparent 30%, #000 100%);
+}
+.wt-hero-ring {
+  right: 5%;
+  bottom: 8%;
+  width: min(38vh, 320px);
+  height: min(38vh, 320px);
+  background: url("${ASSETS.ring}") center / contain no-repeat;
+  opacity: 0.07;
+}
+.wt-hero-logo {
+  left: 50%;
+  top: 24%;
+  width: min(46vw, 480px);
+  height: auto;
+  transform: translateX(-50%);
+  opacity: 0.12;
+  user-select: none;
+}
+body[data-ds-dark-theme] .wt-hero-paper {
+  filter: invert(1) grayscale(1);
+  opacity: 0.06;
+}
+body[data-ds-dark-theme] .wt-hero-logo {
+  filter: invert(1) brightness(0.9);
+  opacity: 0.10;
+}
+
+/* Footer band: its own layout strip, so it never overlaps content. */
+.wt-band {
+  position: relative;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 18px;
+  background-color: #0a0a0b;
+  background-image: url("${ASSETS.band}"), linear-gradient(180deg, #131313 0%, #050506 100%);
+  background-size: 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+}
+.wt-band-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.wt-band-rule {
+  width: 72px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(205, 5, 35, 0), rgba(205, 5, 35, 0.55), rgba(205, 5, 35, 0));
+}
+.wt-band-stamp {
+  display: block;
+  width: auto;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.wt-band-libra { height: 34px; opacity: 0.85; }
+.wt-band-flame { height: 30px; opacity: 0.8; }
+.wt-band-badge { height: 26px; opacity: 0.95; }
+.wt-band-book { height: 26px; opacity: 0.7; }
+.wt-band-center { display: flex; align-items: center; justify-content: center; }
+@media (max-width: 767px) {
+  .wt-band { display: none; }
+}
+
+/* Composer seal. */
 .wt-seal {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin: 0 6px 2px;
   pointer-events: none;
-  opacity: 0.9;
 }
-.wt-seal svg {
+.wt-seal-img {
   display: block;
+  height: 22px;
+  width: auto;
+  opacity: 0.92;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
 `;
 
-    /** Append the ornament stylesheet; returns its disposer. */
+    /** Append the theme stylesheet; returns its disposer. */
     function installStyle() {
       if (typeof document === 'undefined') return () => {};
       const element = document.createElement('style');
@@ -307,77 +393,68 @@ body[data-ds-dark-theme] {
       return () => { element.remove(); };
     }
 
-    /** One corner mark: scales of judgment inside a quarter frame. */
-    function corner(className, key) {
-      return h('svg', {
+    /** Hide a decorative image whose asset failed to resolve. */
+    function hideOnError(event) {
+      const image = event && event.currentTarget;
+      if (image && image.style) image.style.display = 'none';
+    }
+
+    /** Decorative image bound to one generated asset. */
+    function art(className, source, key) {
+      return h('img', {
         key,
-        className: 'wt-corner ' + className,
-        viewBox: '0 0 96 96',
-        width: 96,
-        height: 96,
-        'aria-hidden': 'true',
-        focusable: 'false',
-      }, h('g', {
-        fill: 'none',
-        stroke: 'currentColor',
-        strokeWidth: 1.3,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-      }, CORNER_PATHS.map((d, index) => h('path', { key: index, d, opacity: index === 0 ? 1 : 0.85 }))));
+        className,
+        src: source,
+        alt: '',
+        draggable: false,
+        onError: hideOnError,
+      });
     }
 
-    /** Frame-wide decorations in the click-through overlay layer. */
+    /**
+     * Transcript backdrop. The slot hands the wrapped scroll body through
+     * `children`; the `display: contents` wrapper keeps it a direct flex item
+     * and every decoration sits at `z-index: -1`.
+     */
+    function HeroLayer(props) {
+      const hero = props !== undefined && props !== null && props.hero === true;
+      const children = props === undefined || props === null ? undefined : props.children;
+      return h('div', { className: 'wt-hero-layer' },
+        h('div', { className: 'wt-hero-paper' }),
+        h('div', { className: 'wt-hero-tone' }),
+        h('div', { className: 'wt-hero-ring' }),
+        hero ? art('wt-hero-logo', ASSETS.logo, 'logo') : null,
+        children);
+    }
+
+    /** Window-edge ink strips in the click-through overlay layer. */
     function WitchFrame() {
-      return h('div', { className: 'wt-theme-root', 'aria-hidden': 'true' },
+      return h('div', { className: 'wt-overlay', 'aria-hidden': 'true' },
+        h('div', { className: 'wt-edge wt-edge-top' }),
+        h('div', { className: 'wt-edge wt-edge-left' }),
+        h('div', { className: 'wt-edge wt-edge-right' }),
         h('div', { className: 'wt-vignette' }),
-        h('div', { className: 'wt-frame-line' }),
-        corner('wt-corner-nw', 'nw'),
-        corner('wt-corner-ne', 'ne'),
-        corner('wt-corner-sw', 'sw'),
-        corner('wt-corner-se', 'se'),
-        h('svg', { className: 'wt-blot wt-blot-a', viewBox: '0 0 200 120', 'aria-hidden': 'true', focusable: 'false' },
-          h('path', { d: BLOT_PATH, fill: 'currentColor' })),
-        h('svg', { className: 'wt-blot wt-blot-b', viewBox: '0 0 200 120', 'aria-hidden': 'true', focusable: 'false' },
-          h('path', { d: BLOT_PATH, fill: 'currentColor' })),
-        h('svg', {
-          className: 'wt-band',
-          viewBox: '0 0 1200 64',
-          preserveAspectRatio: 'none',
-          'aria-hidden': 'true',
-          focusable: 'false',
-        },
-          h('path', { d: BAND_PATH, fill: 'var(--wt-ink)', opacity: 0.45 }),
-          h('g', { fill: 'var(--wt-ink)' }, BAND_DROPS.map(([cx, cy, r], index) =>
-            h('circle', { key: index, cx, cy, r })))));
+        h('div', { className: 'wt-blot' }));
     }
 
-    /** Magic-diamond seal shown under the composer. */
+    /** 56px ink-wash footer band; it owns its height, so it reserves layout space. */
+    function Band() {
+      return h('div', { className: 'wt-band', 'aria-hidden': 'true' },
+        h('div', { className: 'wt-band-side' },
+          art('wt-band-stamp wt-band-libra', ASSETS.libra, 'libra'),
+          h('div', { className: 'wt-band-rule' })),
+        h('div', { className: 'wt-band-center' },
+          art('wt-band-stamp wt-band-book', ASSETS.book, 'book')),
+        h('div', { className: 'wt-band-side' },
+          h('div', { className: 'wt-band-rule' }),
+          art('wt-band-stamp wt-band-flame', ASSETS.flame, 'flame'),
+          art('wt-band-badge', ASSETS.magicBand, 'badge')));
+    }
+
+    /** Magic-diamond seal below the composer. */
     function WitchSeal() {
       return h('div', { className: 'wt-seal', 'aria-hidden': 'true' },
-        h('svg', { viewBox: '0 0 40 40', width: 20, height: 20, focusable: 'false' },
-          h('path', {
-            d: 'M20 2 37 20 20 38 3 20Z',
-            fill: 'var(--wt-indigo)',
-            stroke: 'var(--wt-gold)',
-            strokeWidth: 1.2,
-          }),
-          h('path', {
-            d: 'M20 7 33 20 20 33 7 20Z',
-            fill: 'none',
-            stroke: 'var(--wt-gold)',
-            strokeWidth: 0.8,
-            opacity: 0.65,
-          }),
-          h('path', {
-            d: 'M6 20H2M34 20H38',
-            stroke: 'var(--wt-gold)',
-            strokeWidth: 1.2,
-            strokeLinecap: 'round',
-          }),
-          h('path', {
-            d: 'M20 11 22.6 17.4 29 20 22.6 22.6 20 29 17.4 22.6 11 20 17.4 17.4Z',
-            fill: 'var(--wt-indigo-ink)',
-          })));
+        art('wt-seal-img', ASSETS.magic, 'magic'));
     }
 
     return {
@@ -386,12 +463,20 @@ body[data-ds-dark-theme] {
         if (ctx.theme !== undefined && typeof ctx.theme.overrideTokens === 'function') {
           ctx.effect(() => ctx.theme.overrideTokens(PACKAGE_ID, TOKENS), 'witch-trial: alias token layer');
         }
-        ctx.effect(installStyle, 'witch-trial: ornament stylesheet');
+        ctx.effect(installStyle, 'witch-trial: theme stylesheet');
+        ctx.slots.inject('conversation.hero.frame', () => ctx.slots.register({
+          name: 'conversation.hero.frame',
+          id: 'witch-trial-backdrop',
+        }, HeroLayer));
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
           id: 'witch-trial-frame',
           order: 90,
         }, WitchFrame));
+        ctx.slots.inject('shell.bottom', () => ctx.slots.register({
+          name: 'shell.bottom',
+          id: 'witch-trial-band',
+        }, Band));
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
           name: 'conversation.composer.dock',
           id: 'witch-trial-seal',

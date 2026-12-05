@@ -1,58 +1,90 @@
 # dsh-theme-witch-trial
 
-Private ink-and-stone theme for the DeepSeek Harness web client. Not published:
-the package is `private` on purpose, and it carries no third-party artwork.
+Private witch-trial theme for the DeepSeek Harness web client, built from the
+game's own extracted UI art. **Not published**: the package is `private` and
+contains game-derived artwork — see [PRIVATE-NOTICE.md](PRIVATE-NOTICE.md).
 
-## What it changes
+## What it does
 
-- **Palette.** The host's light scheme becomes paper/stone (`#efece7` base,
-  warm ink text), the dark scheme becomes ink night (`#0b0b0c` base, bone
-  text). Crimson `#a30a1f` / `#cd0523` carries brand, links, selection and the
-  primary action; success/warn/error stay desaturated so status still reads.
-- **Ornaments.** Corner scales-of-judgment marks with a hanging diamond, a thin
-  double frame, two faint ink blots and a bottom brush-wash band, all drawn as
-  original SVG in the frame-wide overlay layer.
-- **Seal.** A 20 px magic-diamond seal below the composer (indigo field, gold
-  rim, pale four-point star).
+- **Palette.** Light becomes paper/stone (`#efece7`), dark becomes ink night
+  (`#0b0b0c`); crimson `#ce0421` / `#a30a1f` carries brand, links, selection and
+  the primary action. Fonts, sizes and hit targets are untouched.
+- **Transcript backdrop** (`conversation.hero.frame`). A paper crop, a diamond
+  screen-tone and a magic ring paint at `z-index: -1` — above the Conversation
+  background, below every glyph. On the blank home the title logo appears as a
+  faint watermark. The slot's `children` are rendered unchanged, so the
+  transcript keeps its own layout and typography.
+- **Window edges** (`shell.overlay`). Click-through ink strips at the top and
+  both sides, plus a vignette.
+- **Footer band** (`shell.bottom`). A 56px ink-wash strip with the scales stamp,
+  the book divider, the flame stamp and the magic badge. It is a layout strip of
+  its own, so it never overlaps content; it hides below 768px.
+- **Composer seal** (`conversation.composer.dock`). The 22px magic-diamond badge.
 
-Everything is visual: no tools, no session data, no network, no storage. The
-light/dark choice and font settings stay with the host **Settings → General →
-Appearance**.
+No tools, no session data, no network calls, no storage. Disable or remove the
+row in **Plugins** to restore the stock look.
 
-## Install (local directory)
+## Textures
 
-The bundle is a normal DSH bundle; there is nothing to build.
+`lib/assets/*.webp` are crops of the game's extracted UI art (title logo, ink
+frames, debate stamps, magic badges, stone screen, screen-tone sheet). They are
+generated from a reference directory that stays outside this repository:
 
-1. In DSH, open **Plugins → Add plugin** and pick this directory
-   (`packages/dsh-theme-witch-trial`), or run an agent with the plugin manager
-   and point `install_bundle` at the absolute path.
-2. The row appears as **Witch trial theme (private) / 魔女裁判主题（私有）**.
-3. Client code loads on the next DSH start; a hot disable/enable only toggles the
-   row. Refresh the page after installing.
+```powershell
+python scripts/build_assets.py            # defaults to the Desktop extraction
+python scripts/build_assets.py --source "<dir with TopFrame.png, ...>"
+```
 
-Disable or remove the row in **Plugins** to restore the stock look — the token
-layer, stylesheet and slot entries are all disposed with the plugin.
+The script crops, resizes and re-encodes to WebP, names every file
+`<key>-<sha1-12>.webp` (the host's package-asset convention, so a changed image
+gets a new URL), removes stale files, rewrites the generated `ASSETS` block in
+[client.js](client.js) and refreshes [docs/ASSETS.md](docs/ASSETS.md).
 
-## Requirements and verification
+The host serves those files at `/plugins/dsh-theme-witch-trial/assets/<file>`
+because the manifest publishes `"./assets/*": "./lib/assets/*"`. Every
+background also carries a gradient fallback and every image hides itself on
+error, so a missing asset degrades to a plain ink frame.
 
-- Built and checked against DSH `0.2.2-rc.5` (client `ctx.theme.overrideTokens`,
-  `shell.overlay` list slot, `conversation.composer.dock`).
-- `node --check client.js` and `node scripts/verify.mjs` cover syntax, the
-  manifest, the patch row, locale detail paths and the token table. Visual
-  rendering is verified on the running Web GUI.
+## Install
+
+1. **Plugins → Add plugin** → pick this directory, or point the plugin manager's
+   `install_bundle` at the absolute path.
+2. The row appears as **Witch trial theme (private, textures) /
+   魔女裁判主题（私有·贴图版）**.
+3. **Restart DSH.** The asset route resolves through the package manifest, which
+   the Host caches per process; a page refresh alone cannot see a new export.
+   After a restart, refresh the page so the new client bundle loads.
+
+## Verify
+
+```powershell
+node --check client.js
+node scripts/verify.mjs        # manifest, patch, locales, tokens, asset hashes
+```
+
+Then confirm the asset route answers (same origin as the running GUI):
+
+```powershell
+Invoke-WebRequest "http://127.0.0.1:<port>/plugins/dsh-theme-witch-trial/assets/band-5a318dd09729.webp"
+# 200 image/webp
+```
 
 ## Limits
 
-- Overrides alias tokens only. Another theme plugin that overrides the same
+- Overrides alias tokens only; another theme plugin that overrides the same
   tokens stacks by load order.
-- Decorations sit in `shell.overlay`, above every column and click-through; a
-  wallpaper plugin will simply layer with them.
-- No settings in this version; no icon/font replacement; no animated intro.
+- The footer band is dark in both colour schemes (it is the game's frame art)
+  and reserves 56px of height; widen the window past 768px to see it.
+- Decorative layers are `pointer-events: none`; none of them carries text.
+- No settings, no animated intro, no icon or font replacement.
+- Built and checked against DSH `0.2.2-rc.5`; see [docs/DESIGN.md](docs/DESIGN.md)
+  for the re-verification steps after a host upgrade.
 
 ## Files
 
-- `client.js` — token table, ornament stylesheet, `WitchFrame` and `WitchSeal`.
-- `index.js` — empty host half, present so the bundle row resolves.
-- `cordis.patch.yml` — inserts the `theme-witch-trial` row.
-- `docs/DESIGN.md` — sampled palette, motifs and how to re-verify after a host
-  upgrade.
+- `client.js` — token table, generated `ASSETS` map, stylesheet, and the four
+  slot components (`HeroLayer`, `WitchFrame`, `Band`, `WitchSeal`).
+- `scripts/build_assets.py` — the texture pipeline.
+- `scripts/verify.mjs` — static checks.
+- `lib/assets/` — generated WebP crops (game-derived, private).
+- `docs/DESIGN.md` — seats, recipes, palette, upgrade checklist.

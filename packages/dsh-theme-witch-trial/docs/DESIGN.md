@@ -1,67 +1,75 @@
-# Design notes — witch-trial theme
+# Design notes — witch-trial theme (texture edition)
 
-Private theme. Keep this file out of any future public package unless the
-palette and motifs stay as the original drawings they are here.
+Private theme. The package ships game-derived artwork; it must stay private and
+must not be redistributed ([PRIVATE-NOTICE.md](../PRIVATE-NOTICE.md)). A clean,
+redistributable direction exists in git history at `8492fc3` (v0.1.0, all
+ornaments drawn as SVG).
 
 ## Where the look comes from
 
-Reference material (read-only, never packaged): the extracted UI art of
-*Mahou Shoujo no Majo Saiban* kept on the author's Desktop (`ui/` — 513 PNGs,
-including `TitleLogo@ZhHans`, `TopFrame`, `BottomFrame`, `MenuFrame`,
-`StreamFrame`, `EvidenceFrame`, `ExecutionButton_Frame`, `UI_Trial`).
+Reference material (read-only, never packaged as source): the extracted UI art of
+*Mahou Shoujo no Majo Saiban* under `ui/` on the author's Desktop — `TopFrame`,
+`BottomFrame`, `MenuFrame`, `StreamFrame`, `TitleLogo@ZhHans`,
+`Debate_Deco_*`, `Magic_*@ZhHans`, `Shape_Annulus_AngleGradient`, `Diamonds15`
+in `atlas/`.
 
-The extraction's own `_NOTICE.txt` allows local viewing only and forbids
-reusing or redistributing game data, so this theme **samples colours and
-re-composes motifs as original SVG paths**. No game bitmap ships with it.
-
-## Sampled colours
-
-Measured with Pillow region averages and saturated-pixel histograms:
+Measured values that drive the palette:
 
 | Where | Value |
 | --- | --- |
 | `MenuFrame` screen (stone) | `#a49a98` |
-| `MenuFrame` bezel | `#000000` |
 | `EvidenceFrame` interior ink | `#0c090a` |
 | `TopFrame` brush ink | `#110f0f` |
 | `TitleLogo` heavy strokes | `#ce0421` |
-| `StreamFrame` LIVE dot | `#ff6969` |
-| muted rose (trial atlas) | `#9b414b` |
-| magic-diamond indigo | `#293a78` |
-| magic-diamond pale blue | `#afbfe1`, `#ced9f1` |
-| antique gold (`TIME UP`) | `#8a5a00` … `#b8912f` |
+| magic-diamond indigo | `#293a78`, pale `#afbfe1` |
+| antique gold | `#8a5a00` … `#b8912f` |
 
-Scheme mapping in `client.js`:
+## Seats
 
-- light = paper/stone (`#efece7` base, `#f8f6f2` raised, warm ink text `#141212`)
-- dark = ink night (`#0b0b0c` base, `#141313` raised, bone text `#ececec`)
-- crimson carries brand, links, selection and the primary action
-- indigo + antique gold appear only in the ornaments and the seal
+| Seat | Occupant | Why it is safe |
+| --- | --- | --- |
+| `conversation.hero.frame` | `HeroLayer` | `display: contents` wrapper; decorations at `z-index: -1`, below content; `children` rendered unchanged. Shipped pattern: `@deepseek-ai/dsh-client-ui-brand-official` `PixelWhale`. |
+| `shell.overlay` | `WitchFrame` | root list slot, click-through by contract; strips only at the window border. |
+| `shell.bottom` | `Band` | empty by default; single occupant owns its height, so nothing overlaps. Hidden under 768px. |
+| `conversation.composer.dock` | `WitchSeal` | the official decoration seat under the composer. |
 
-## Ornaments
+Deliberately untouched: `sidebar.brand.*`, header seats, chat rows, any host
+component class name. No font, size, weight or spacing token is overridden.
 
-All procedurally drawn in `client.js`, no assets:
+## Texture recipes
 
-1. `shell.overlay` — quarter-frame corner with a hanging diamond and a
-   scales-of-judgment mark; a 10px double frame line; two faint ink blots; a
-   bottom brush-wash band with detached drops.
-2. `conversation.composer.dock` — a 20px magic-diamond seal (indigo field,
-   gold rim, pale four-point star).
+`scripts/build_assets.py` owns the table; every output is WebP with alpha and a
+`sha1-12` in the file name.
 
-`--wt-*` variables are declared on `:root` and switched under
-`body[data-ds-dark-theme]`. Everything is click-through and animation-free.
+| key | source | crop → size | displayed as |
+| --- | --- | --- | --- |
+| edgeTop | TopFrame | (0,0,2560,150) → 1600×94 | 8px top edge |
+| edgeSide | BottomFrame | (0,250,2560,429) → 1600×112, then rotate 90° → 112×1600 | 6px side edges |
+| band | BottomFrame | (0,120,2560,429) → 1600×193 | footer background, 56px |
+| paper | MenuFrame | (150,190,730,950) → 290×380 | transcript backdrop, 10% |
+| tone | atlas/Diamonds15 | → 256×256 | screen tone, 5%, center masked out |
+| ring | Shape_Annulus_AngleGradient | → 240×240 | magic ring, 7%, bottom-right |
+| logo | TitleLogo@ZhHans | → 480×281 | blank-home watermark, 12% |
+| libra / book / flame | `Debate_Deco_*_White` | 112×119 / 300×96 / 102×102 | footer band stamps (white ink for the dark band) |
+| magic | Magic_Purple@ZhHans | 60×52 | composer seal at 22px |
+| magicBand | Magic_Yellow@ZhHans | 50×43 | footer badge at 26px |
+
+Dark scheme inverts the paper crop and the logo watermark so they read on ink;
+the edge strips invert to faint bone-white hairlines.
 
 ## Token layer
 
 `ctx.theme.overrideTokens('dsh-theme-witch-trial', TOKENS)` stacks over the
-host's active light/dark palette; it never changes the saved preference and
-its disposer restores the stock look. Only visible, non-`--dsw-static-*`
-aliases are listed; static palette steps are left to the host.
+host's active light/dark palette; it never changes the saved preference and its
+disposer restores the stock look. Only visible, non-`--dsw-static-*` aliases are
+listed (125 entries).
 
 ## Re-verifying after a DSH upgrade
 
-1. Read the shipped `@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css`
-   and diff the alias names against `TOKENS` in `client.js`.
-2. Run `node --check client.js` and `node scripts/verify.mjs`.
-3. Reinstall the bundle and confirm the plugin row has no warning; check both
-   schemes on the running page.
+1. Diff the alias names against
+   `@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css`.
+2. Confirm the four slots still exist in
+   `@deepseek-ai/dsh-client-ui-layout` and `...-ui-conversation` slot maps.
+3. `node --check client.js` and `node scripts/verify.mjs`.
+4. Restart the Host (the asset route reads the package manifest once per
+   process), then check the asset URL and both colour schemes on the running page.
