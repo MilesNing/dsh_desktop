@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="Ink-and-stone theme: a paper-white panel and an ink-black panel, each with crimson corner marks, palette swatches and a magic-diamond seal.">
+  <rect width="640" height="300" fill="#efece7"/>
+
+  <!-- light scheme card -->
+  <rect x="28" y="34" width="272" height="232" rx="8" fill="#f8f6f2" stroke="#a30a1f" stroke-opacity=".38"/>
+  <rect x="36" y="42" width="256" height="216" rx="6" fill="none" stroke="#8a5a00" stroke-opacity=".32"/>
+
+  <g transform="translate(34,40)" fill="none" stroke="#a30a1f" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M46 2H14Q2 2 2 14V46"/>
+    <path d="M36 12 41 17 36 22 31 17Z"/>
+    <path d="M22 30h20M32 26v10M22 30l-4 6M22 30l4 6M28 36q4 5 8 0M42 30l-4 6M42 30l4 6M38 36q4 5 8 0"/>
+  </g>
+  <g transform="translate(290,252) scale(-1,-1)" fill="none" stroke="#a30a1f" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M46 2H14Q2 2 2 14V46"/>
+    <path d="M36 12 41 17 36 22 31 17Z"/>
+    <path d="M22 30h20M32 26v10M22 30l-4 6M22 30l4 6M28 36q4 5 8 0M42 30l-4 6M42 30l4 6M38 36q4 5 8 0"/>
+  </g>
+
+  <g transform="translate(88,150)">
+    <path d="M0 22 22 0 44 22 22 44Z" fill="#293a78" stroke="#8a5a00" stroke-width="1.2"/>
+    <path d="M22 8 36 22 22 36 8 22Z" fill="none" stroke="#8a5a00" stroke-opacity=".7"/>
+    <path d="M22 13 25 19 31 22 25 25 22 31 19 25 13 22 19 19Z" fill="#e8edf9"/>
+    <path d="M-6 22h-6M50 22h6" stroke="#8a5a00" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+
+  <g>
+    <rect x="56" y="208" width="52" height="16" rx="3" fill="#0b0b0c"/>
+    <rect x="114" y="208" width="52" height="16" rx="3" fill="#a30a1f"/>
+    <rect x="172" y="208" width="52" height="16" rx="3" fill="#a49a98"/>
+    <rect x="230" y="208" width="44" height="16" rx="3" fill="#8a5a00"/>
+  </g>
+
+  <line x1="320" y1="28" x2="320" y2="272" stroke="#8a5a00" stroke-opacity=".5"/>
+
+  <!-- dark scheme card -->
+  <rect x="340" y="34" width="272" height="232" rx="8" fill="#0b0b0c" stroke="#cd0523" stroke-opacity=".55"/>
+  <rect x="348" y="42" width="256" height="216" rx="6" fill="none" stroke="#b8912f" stroke-opacity=".35"/>
+
+  <g transform="translate(346,40)" fill="none" stroke="#cd0523" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M46 2H14Q2 2 2 14V46"/>
+    <path d="M36 12 41 17 36 22 31 17Z"/>
+    <path d="M22 30h20M32 26v10M22 30l-4 6M22 30l4 6M28 36q4 5 8 0M42 30l-4 6M42 30l4 6M38 36q4 5 8 0"/>
+  </g>
+  <g transform="translate(602,252) scale(-1,-1)" fill="none" stroke="#cd0523" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M46 2H14Q2 2 2 14V46"/>
+    <path d="M36 12 41 17 36 22 31 17Z"/>
+    <path d="M22 30h20M32 26v10M22 30l-4 6M22 30l4 6M28 36q4 5 8 0M42 30l-4 6M42 30l4 6M38 36q4 5 8 0"/>
+  </g>
+
+  <g transform="translate(400,150)">
+    <path d="M0 22 22 0 44 22 22 44Z" fill="#2b3a7a" stroke="#b8912f" stroke-width="1.2"/>
+    <path d="M22 8 36 22 22 36 8 22Z" fill="none" stroke="#b8912f" stroke-opacity=".7"/>
+    <path d="M22 13 25 19 31 22 25 25 22 31 19 25 13 22 19 19Z" fill="#e8edf9"/>
+    <path d="M-6 22h-6M50 22h6" stroke="#b8912f" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+
+  <g>
+    <rect x="368" y="208" width="52" height="16" rx="3" fill="#efece7"/>
+    <rect x="426" y="208" width="52" height="16" rx="3" fill="#cd0523"/>
+    <rect x="484" y="208" width="52" height="16" rx="3" fill="#a39d9a"/>
+    <rect x="542" y="208" width="44" height="16" rx="3" fill="#b8912f"/>
+  </g>
+
+  <path d="M340 258c34-8 62 6 96-2 34-8 62 6 96-2 34-8 46 6 80 0v8h-272z" fill="#000" fill-opacity=".55"/>
+  <path d="M28 258c34-8 62 6 96-2 34-8 62 6 96-2 34-8 46 6 80 0v8H28z" fill="#0c090a" fill-opacity=".12"/>
+</svg>

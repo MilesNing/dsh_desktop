@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Witch trial theme (private)",
+    "description": "Private ink-and-stone skin for the DeepSeek Harness web client: ink-black and paper-white surfaces, a crimson accent, scales-of-judgment corner marks, a bottom ink-wash band and a magic-diamond seal below the composer. Light and dark schemes both follow the host appearance setting. Visual only: it changes no behavior, sends no data and stores nothing; turn it off in Plugins to restore the default look. Built and checked against DSH 0.2.2-rc.5; this version has no settings and overrides alias tokens only, so other theme plugins that override the same tokens stack by load order.",
+    "detail": "docs/DETAIL.md"
+  }
+}
