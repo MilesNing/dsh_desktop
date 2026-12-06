@@ -1,20 +1,20 @@
 /**
  * Glass veil — browser half.
  *
- * Three layers, one React row:
+ * Four layers:
  *
  *   - a fixed wallpaper painted by `body::before` at `z-index: -1`, so it sits
  *     under the whole application without touching the shell's DOM;
- *   - a token layer through `ctx.theme.overrideTokens` that turns the opaque
- *     surfaces into translucent glass, plus one stylesheet that adds the frost
- *     (`backdrop-filter`) to the columns and floating surfaces the tokens alone
- *     cannot blur;
- *   - a brightness slider in the sidebar's `sidebar.footer.action` seat, which
- *     writes `--skin-veil-brightness` on `body` and remembers the value in
- *     `localStorage`.
+ *   - a token layer through `ctx.theme.overrideTokens` whose surface values are
+ *     `rgb(var(--gv-<region>-rgb) / calc(1 - var(--gv-<region>-veil) / 100))`,
+ *     so one `--gv-*-veil` write on `body` retunes a whole region live;
+ *   - one stylesheet adding the frost (`backdrop-filter`) to the columns and
+ *     floating surfaces the tokens alone cannot blur;
+ *   - two footer tools: a wallpaper brightness slider and a per-region panel
+ *     transparency panel.
  *
- * The light and dark wallpapers follow the color scheme through the host's
- * `body[data-ds-dark-theme]` attribute, which ui-theme toggles.
+ * The light and dark wallpapers and the per-region glass colors follow the
+ * color scheme through the host's `body[data-ds-dark-theme]` attribute.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-skin-glass-veil',
@@ -40,30 +40,46 @@ window.__ModuleLoader__.load({
     const BRIGHTNESS_DEFAULT = 100;
     const BRIGHTNESS_KEY = 'dsh-skin-glass-veil:brightness';
 
+    /**
+     * One adjustable surface. `key` names the CSS variables
+     * `--gv-<key>-rgb` (palette) and `--gv-<key>-veil` (transparency percent);
+     * `fallback` is the transparency used until the user moves the slider.
+     */
+    const REGIONS = [
+      { key: 'ground', label: 'region.ground', fallback: 44 },
+      { key: 'sidebar', label: 'region.sidebar', fallback: 76 },
+      { key: 'layer', label: 'region.layer', fallback: 52 },
+      { key: 'input', label: 'region.input', fallback: 54 },
+      { key: 'menu', label: 'region.menu', fallback: 42 },
+    ];
+
+    const VEIL_KEY = 'dsh-skin-glass-veil:veil';
+
     const clampBrightness = (value) =>
       Math.min(BRIGHTNESS_MAX, Math.max(BRIGHTNESS_MIN, Math.round(value)));
 
+    const clampVeil = (value) => Math.min(100, Math.max(0, Math.round(value)));
+
+    /** A surface color that reads its palette from CSS and its alpha from a slider. */
+    const glass = (key) => `rgb(var(--gv-${key}-rgb) / calc(1 - var(--gv-${key}-veil, 44) / 100))`;
+
     /**
-     * Translucent surfaces. Every value keeps alpha below 1 so the wallpaper
-     * reads through, and the frost on the structural columns comes from the
-     * stylesheet below.
+     * Surface tokens. The five adjustable regions point at their CSS variables;
+     * the rest keep the fixed glass values. Private styling (borders, hovers,
+     * code blocks) stays static so the sliders only touch readable surfaces.
      */
     const TOKENS = {
-      // Ground: the frame, the conversation column and the bottom row. The
-      // scrim is stronger than a pure "see-through" glass: the transcript sits
-      // directly on it, and secondary labels need a floor to read against.
-      '--dsw-alias-bg-base': p('rgba(252, 251, 252, 0.56)', 'rgba(6, 8, 14, 0.54)'),
-      '--dsw-alias-bg-layer-1': p('rgba(255, 255, 255, 0.46)', 'rgba(14, 17, 24, 0.48)'),
+      '--dsw-alias-bg-base': p(glass('ground'), glass('ground')),
+      '--dsw-specific-sidebar-fill': p(glass('sidebar'), glass('sidebar')),
+      '--dsw-specific-input-major': p(glass('input'), glass('input')),
+      '--dsw-menu-surface-fill': p(glass('menu'), glass('menu')),
+      '--dsw-specific-menu': p(glass('menu'), glass('menu')),
+      '--dsw-alias-bg-layer-1': p(glass('layer'), glass('layer')),
+
       '--dsw-alias-bg-layer-2': p('rgba(255, 255, 255, 0.58)', 'rgba(20, 24, 33, 0.58)'),
       '--dsw-alias-bg-layer-3': p('rgba(255, 255, 255, 0.68)', 'rgba(26, 30, 40, 0.68)'),
       '--dsw-alias-bg-overlay': p('rgba(255, 255, 255, 0.70)', 'rgba(12, 15, 22, 0.74)'),
       '--dsw-alias-bg-skeleton': p('rgba(30, 40, 60, 0.07)', 'rgba(255, 255, 255, 0.08)'),
-
-      // Sidebar, composer card and popover material.
-      '--dsw-specific-sidebar-fill': p('rgba(255, 255, 255, 0.22)', 'rgba(10, 13, 20, 0.32)'),
-      '--dsw-specific-input-major': p('rgba(255, 255, 255, 0.44)', 'rgba(16, 20, 28, 0.52)'),
-      '--dsw-menu-surface-fill': p('rgba(255, 255, 255, 0.58)', 'rgba(18, 22, 31, 0.60)'),
-      '--dsw-specific-menu': p('rgba(255, 255, 255, 0.58)', 'rgba(18, 22, 31, 0.60)'),
 
       // Cards.
       '--dsw-alias-card-fill': p('rgba(255, 255, 255, 0.42)', 'rgba(20, 24, 33, 0.46)'),
@@ -93,6 +109,30 @@ window.__ModuleLoader__.load({
     };
 
     const FROST = 'blur(26px) saturate(150%)';
+
+    /** Per-palette glass colors; the slider owns the alpha half. */
+    const PALETTE_CSS = `
+body {
+  --gv-ground-rgb: 252 251 252;
+  --gv-sidebar-rgb: 255 255 255;
+  --gv-layer-rgb: 255 255 255;
+  --gv-input-rgb: 255 255 255;
+  --gv-menu-rgb: 255 255 255;
+  --gv-ground-veil: 44;
+  --gv-sidebar-veil: 76;
+  --gv-layer-veil: 52;
+  --gv-input-veil: 54;
+  --gv-menu-veil: 42;
+}
+
+body[data-ds-dark-theme] {
+  --gv-ground-rgb: 6 8 14;
+  --gv-sidebar-rgb: 10 13 20;
+  --gv-layer-rgb: 14 17 24;
+  --gv-input-rgb: 16 20 28;
+  --gv-menu-rgb: 18 22 31;
+}
+`;
 
     const CSS = `
 /* ---------------------------------------------------------------- wallpaper */
@@ -140,28 +180,34 @@ body {
 }
 
 /* ------------------------------------------------------------------- frost */
-/* The structural columns own the frosted pane; the tokens above only make the
-   fills translucent, they cannot blur what is behind them. Selectors match the
-   CSS-module local names, which survive the build's hashed prefixes. */
-body[data-skin-glass-veil] [class*="_sidebarCol"],
+/* The structural columns own the frosted pane; the tokens only make the fills
+   translucent, they cannot blur what is behind them. Selectors match the
+   CSS-module local names, which survive the build's hashed prefixes. Each rule
+   reads its region's frost variable, so a region dragged to 100% transparency
+   drops its blur with its fill and shows the wallpaper sharp. */
+body[data-skin-glass-veil] [class*="_sidebarCol"] {
+  backdrop-filter: var(--gv-sidebar-frost, ${FROST});
+  -webkit-backdrop-filter: var(--gv-sidebar-frost, ${FROST});
+}
+
 body[data-skin-glass-veil] [class*="_rightbarCol"] > *,
 body[data-skin-glass-veil] [class*="_drawerMask"] {
-  backdrop-filter: ${FROST};
-  -webkit-backdrop-filter: ${FROST};
+  backdrop-filter: var(--gv-layer-frost, ${FROST});
+  -webkit-backdrop-filter: var(--gv-layer-frost, ${FROST});
 }
 
 /* Composer card and the floating composer seats. */
 body[data-skin-glass-veil] [class*="_composerSeat"] [class*="_card"],
 body[data-skin-glass-veil] [class*="_composerHero"] [class*="_card"] {
-  backdrop-filter: ${FROST};
-  -webkit-backdrop-filter: ${FROST};
+  backdrop-filter: var(--gv-input-frost, ${FROST});
+  -webkit-backdrop-filter: var(--gv-input-frost, ${FROST});
 }
 
 /* Dialogs and popovers that paint the overlay material. */
 body[data-skin-glass-veil] [class*="_dialog"],
 body[data-skin-glass-veil] [class*="_modal"] {
-  backdrop-filter: ${FROST};
-  -webkit-backdrop-filter: ${FROST};
+  backdrop-filter: var(--gv-menu-frost, ${FROST});
+  -webkit-backdrop-filter: var(--gv-menu-frost, ${FROST});
 }
 
 /* Edges: a bright inner line on light glass, a dim one on dark glass. */
@@ -175,28 +221,155 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
   box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.30);
 }
 
-/* No text halo: over the scrim it only made glyphs look fuzzy. Contrast comes
-   from the ground token above. */
+/* ------------------------------------------------------------ sidebar tools */
+.gv-foot {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px 6px;
+  box-sizing: border-box;
+  gap: 2px;
+}
 
-/* ------------------------------------------------------- brightness slider */
-.gv-slider-row {
+.gv-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 4px;
+  height: 26px;
+  min-width: 0;
   color: var(--dsw-alias-label-secondary);
   -webkit-user-select: none;
   user-select: none;
 }
 
-.gv-slider-sun {
+.gv-row-sun,
+.gv-row-layers,
+.gv-row-chevron {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   opacity: 0.85;
 }
 
+.gv-row-chevron {
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  opacity: 0.6;
+  transition: transform 140ms var(--ds-ease-in-out, ease);
+}
+
+.gv-tool-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border: 0.5px solid transparent;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: start;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .gv-tool-button:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.gv-tool-button[aria-expanded='true'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.gv-tool-button[aria-expanded='true'] .gv-row-chevron {
+  transform: rotate(180deg);
+}
+
+.gv-tool-button:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -1px;
+}
+
+/* The panel rides above the button inside the footer, so the sidebar's own
+   clipping never cuts it: the footer grows, the navigation viewport shrinks. */
+.gv-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 6px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.gv-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 4px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.gv-reset {
+  padding: 1px 6px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 15px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .gv-reset:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+/* Region rows: name, track, percent. */
+.gv-region {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  min-width: 0;
+}
+
+.gv-region-name {
+  flex: none;
+  width: 62px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gv-region-value {
+  flex: none;
+  width: 32px;
+  color: var(--dsw-alias-label-tertiary);
+  font-family: var(--ds-font-family-code);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------- range controls */
 .gv-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -247,23 +420,19 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
-.gv-slider:focus-visible {
-  outline: none;
-}
-
 .gv-slider:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 
-.gv-slider-value {
+.gv-brightness-value {
   flex: none;
-  min-width: 34px;
+  width: 34px;
+  color: var(--dsw-alias-label-tertiary);
   font-family: var(--ds-font-family-code);
   font-size: 11px;
   line-height: 16px;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-label-tertiary);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -282,7 +451,7 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
       return h(
         'svg',
         {
-          className: 'gv-slider-sun',
+          className: 'gv-row-sun',
           viewBox: '0 0 16 16',
           'aria-hidden': true,
           focusable: false,
@@ -293,6 +462,44 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
         },
         h('circle', { cx: 8, cy: 8, r: 3.1 }),
         h('path', { d: 'M8 1.4v1.6M8 13v1.6M1.4 8h1.6M13 8h1.6M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M12.7 3.3l-1.1 1.1M4.4 11.6l-1.1 1.1' }),
+      );
+    }
+
+    /** Stacked-panes glyph for the transparency tool. */
+    function LayersGlyph() {
+      return h(
+        'svg',
+        {
+          className: 'gv-row-layers',
+          viewBox: '0 0 16 16',
+          'aria-hidden': true,
+          focusable: false,
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.2,
+          strokeLinejoin: 'round',
+        },
+        h('rect', { x: 2.2, y: 2.2, width: 11.6, height: 7.2, rx: 1.8 }),
+        h('path', { d: 'M3.4 11.4h9.2M4.6 13.6h6.8' }),
+      );
+    }
+
+    /** Chevron that flips when the panel opens. */
+    function ChevronGlyph() {
+      return h(
+        'svg',
+        {
+          className: 'gv-row-chevron',
+          viewBox: '0 0 12 12',
+          'aria-hidden': true,
+          focusable: false,
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.4,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        },
+        h('path', { d: 'M3 7.5L6 4.5l3 3' }),
       );
     }
 
@@ -307,59 +514,193 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
       }
     }
 
+    /** Reads the remembered per-region transparency; unknown keys use the fallback. */
+    function readVeils() {
+      const initial = {};
+      for (const region of REGIONS) initial[region.key] = region.fallback;
+      try {
+        const raw = window.localStorage.getItem(VEIL_KEY);
+        if (raw === null) return initial;
+        const stored = JSON.parse(raw);
+        if (typeof stored !== 'object' || stored === null) return initial;
+        for (const region of REGIONS) {
+          const value = stored[region.key];
+          if (typeof value === 'number' && Number.isFinite(value)) {
+            initial[region.key] = clampVeil(value);
+          }
+        }
+      } catch {
+        /* unreadable store: defaults */
+      }
+      return initial;
+    }
+
+    /** Applies one CSS variable per region on `body`; returns its disposer. */
+    function useVeilVariables(veils) {
+      React.useEffect(() => {
+        const style = document.body.style;
+        for (const region of REGIONS) {
+          const value = veils[region.key];
+          style.setProperty(`--gv-${region.key}-veil`, String(value));
+          // A fully transparent region drops its frost too: with no fill left,
+          // a blur would still read as a haze over the wallpaper.
+          style.setProperty(`--gv-${region.key}-frost`, value >= 100 ? 'none' : FROST);
+        }
+        return () => {
+          for (const region of REGIONS) {
+            style.removeProperty(`--gv-${region.key}-veil`);
+            style.removeProperty(`--gv-${region.key}-frost`);
+          }
+        };
+      }, [veils]);
+    }
+
     /**
-     * Sidebar footer row: sun glyph, range input, percentage. The value lives on
-     * `body` as `--skin-veil-brightness`, so the stylesheet owns the effect and
-     * disposal only has to remove the declaration. The rail (56px) has no room
-     * for the track, so the row renders expanded only.
+     * Sidebar footer: the wallpaper brightness row plus the panel-transparency
+     * tool. The rail (56px) has no room for either track, so the whole block
+     * renders expanded only.
      */
-    function BrightnessRow(props) {
+    function SkinFooter(props) {
       const wide = props === undefined || props === null || props.wide !== false;
       const t = props === undefined || props === null ? undefined : props.t;
-      const [value, setValue] = React.useState(readBrightness);
+
+      const [brightness, setBrightness] = React.useState(readBrightness);
+      const [veils, setVeils] = React.useState(readVeils);
+      const [open, setOpen] = React.useState(false);
+
+      const label = (key, fallback) => {
+        if (typeof t !== 'function') return fallback;
+        const text = t(key);
+        return typeof text === 'string' && text !== '' && text !== key ? text : fallback;
+      };
 
       React.useEffect(() => {
-        const body = document.body;
-        body.style.setProperty('--skin-veil-brightness', String(value / 100));
+        document.body.style.setProperty('--skin-veil-brightness', String(brightness / 100));
         try {
-          window.localStorage.setItem(BRIGHTNESS_KEY, String(value));
+          window.localStorage.setItem(BRIGHTNESS_KEY, String(brightness));
         } catch {
           /* private mode: the value still applies for this session */
         }
         return () => {
-          body.style.removeProperty('--skin-veil-brightness');
+          document.body.style.removeProperty('--skin-veil-brightness');
         };
-      }, [value]);
+      }, [brightness]);
+
+      useVeilVariables(veils);
+
+      React.useEffect(() => {
+        try {
+          window.localStorage.setItem(VEIL_KEY, JSON.stringify(veils));
+        } catch {
+          /* private mode: the value still applies for this session */
+        }
+      }, [veils]);
 
       if (!wide) return null;
 
-      const label = typeof t === 'function' ? t('brightness.label') : 'Wallpaper brightness';
+      const setRegion = (key, value) => {
+        setVeils((current) => ({ ...current, [key]: clampVeil(value) }));
+      };
+
+      const reset = () => {
+        const next = {};
+        for (const region of REGIONS) next[region.key] = region.fallback;
+        setVeils(next);
+        setBrightness(BRIGHTNESS_DEFAULT);
+      };
 
       return h(
         'div',
-        { className: 'gv-slider-row' },
-        h(SunGlyph, null),
-        h('input', {
-          className: 'gv-slider',
-          type: 'range',
-          min: BRIGHTNESS_MIN,
-          max: BRIGHTNESS_MAX,
-          step: 1,
-          value,
-          'aria-label': label,
-          title: label,
-          onChange: (event) => setValue(clampBrightness(Number(event.target.value))),
-        }),
-        h('span', { className: 'gv-slider-value' }, `${value}%`),
+        { className: 'gv-foot' },
+        h(
+          'div',
+          { className: 'gv-row' },
+          h(SunGlyph, null),
+          h('input', {
+            className: 'gv-slider',
+            type: 'range',
+            min: BRIGHTNESS_MIN,
+            max: BRIGHTNESS_MAX,
+            step: 1,
+            value: brightness,
+            'aria-label': label('brightness.label', 'Wallpaper brightness'),
+            title: label('brightness.label', 'Wallpaper brightness'),
+            onChange: (event) => setBrightness(clampBrightness(Number(event.target.value))),
+          }),
+          h('span', { className: 'gv-brightness-value' }, `${brightness}%`),
+        ),
+
+        open
+          ? h(
+              'div',
+              { className: 'gv-panel', id: 'gv-veil-panel' },
+              h(
+                'div',
+                { className: 'gv-panel-head' },
+                h('span', null, label('veil.title', '面板透明度')),
+                h(
+                  'button',
+                  { className: 'gv-reset', type: 'button', onClick: reset },
+                  label('veil.reset', '重置'),
+                ),
+              ),
+              ...REGIONS.map((region) =>
+                h(
+                  'div',
+                  { className: 'gv-region', key: region.key },
+                  h('span', { className: 'gv-region-name' }, label(region.label, region.key)),
+                  h('input', {
+                    className: 'gv-slider',
+                    type: 'range',
+                    min: 0,
+                    max: 100,
+                    step: 1,
+                    value: veils[region.key],
+                    'aria-label': label(region.label, region.key),
+                    onChange: (event) => setRegion(region.key, Number(event.target.value)),
+                  }),
+                  h('span', { className: 'gv-region-value' }, `${veils[region.key]}%`),
+                ),
+              ),
+            )
+          : null,
+
+        h(
+          'button',
+          {
+            className: 'gv-tool-button',
+            type: 'button',
+            'aria-expanded': open,
+            'aria-controls': 'gv-veil-panel',
+            onClick: () => setOpen((current) => !current),
+          },
+          h(LayersGlyph, null),
+          h('span', null, label('veil.title', '面板透明度')),
+          h(ChevronGlyph, null),
+        ),
       );
     }
 
     const zh = {
       'brightness.label': '壁纸亮度',
+      'veil.title': '面板透明度',
+      'veil.reset': '重置',
+      'region.ground': '主区域',
+      'region.sidebar': '左侧栏',
+      'region.layer': '右侧栏',
+      'region.input': '输入卡片',
+      'region.menu': '浮层菜单',
     };
 
     const en = {
       'brightness.label': 'Wallpaper brightness',
+      'veil.title': 'Panel transparency',
+      'veil.reset': 'Reset',
+      'region.ground': 'Main area',
+      'region.sidebar': 'Left sidebar',
+      'region.layer': 'Right sidebar',
+      'region.input': 'Composer',
+      'region.menu': 'Menus',
     };
 
     /** Append the skin stylesheet and mark the body; returns its disposer. */
@@ -368,7 +709,7 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
 
       const styleElement = document.createElement('style');
       styleElement.setAttribute('data-dsh-skin', PACKAGE_ID);
-      styleElement.textContent = CSS;
+      styleElement.textContent = PALETTE_CSS + CSS;
       document.head.appendChild(styleElement);
 
       const root = document.body;
@@ -399,11 +740,11 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
           ctx.slots.register(
             {
               name: 'sidebar.footer.action',
-              id: 'glass-veil-brightness',
+              id: 'glass-veil-controls',
               order: 10,
               locale: NS,
             },
-            BrightnessRow,
+            SkinFooter,
           ),
         );
       },
