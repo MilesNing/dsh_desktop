@@ -1,7 +1,0 @@
-{
-  "meta": {
-    "title": "Witch trial theme (private, textures)",
-    "description": "Private witch-trial theme for the DeepSeek Harness web client, built from the game's extracted UI art. It recolours both light and dark schemes to ink-and-stone, and adds four placements: a paper / diamond-tone / magic-ring backdrop behind the transcript with the title logo on the blank home, ink edge strips at the window border, a 56px ink-wash footer band carrying the debate stamps and a magic badge, and a magic-diamond seal below the composer. Visual only: no tools, no network calls, no stored data. The transcript layer renders the host's children unchanged, so fonts, sizes and hit targets stay the host's. The package contains game-derived artwork, so it must stay private and must not be redistributed. Built and checked against DSH 0.2.2-rc.5; this version has no settings. Turn it off in Plugins to restore the default look.",
-    "detail": "docs/DETAIL.md"
-  }
-}

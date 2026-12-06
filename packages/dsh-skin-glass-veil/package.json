@@ -1,14 +1,17 @@
 {
-  "name": "dsh-theme-witch-trial",
+  "name": "dsh-skin-glass-veil",
   "version": "0.2.0",
   "private": true,
-  "description": "Private witch-trial theme for the DeepSeek Harness web client, built from the game's own extracted UI art: ink frames, debate stamps, a magic-diamond seal and an ink-wash footer band.",
+  "description": "Glass-veil skin for the dsh web UI: a full-screen wallpaper under the interface, frosted-glass sidebars, composer and menus, and a brightness slider in the sidebar footer.",
   "keywords": [
     "dsh",
     "dsh-plugin",
     "deepseek",
     "harness",
-    "theme"
+    "skin",
+    "theme",
+    "wallpaper",
+    "glass"
   ],
   "license": "MIT",
   "type": "module",
@@ -17,7 +20,7 @@
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
-    "./assets/*": "./lib/assets/*"
+    "./assets/*": "./assets/*"
   },
   "files": [
     "index.js",
@@ -26,8 +29,7 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "lib/assets",
-    "PRIVATE-NOTICE.md"
+    "assets"
   ],
   "dsh": {
     "bundle": {

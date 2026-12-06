@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Glass veil",
+    "description": "Puts a full-screen wallpaper under the dsh web interface, turns the sidebars, the composer card and the floating surfaces into frosted glass, and adds a wallpaper brightness slider to the sidebar footer. Two wallpapers follow the Appearance preference: the light one in the light scheme, the dark one in the dark scheme. The slider keeps its value across reloads and only shows while the sidebar is expanded. The frost relies on the host's CSS-module class names, so a shell redesign can reduce it to plain translucent fills.",
+    "detail": "docs/DETAIL.md"
+  }
+}
