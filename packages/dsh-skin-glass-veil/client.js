@@ -28,11 +28,19 @@ window.__ModuleLoader__.load({
     /** One alias override: both palettes are mandatory. */
     const p = (light, dark) => ({ light, dark });
 
-    /** Wallpapers are package assets served from `/plugins/<id>/assets/`. */
+    /** Wallpapers and the theme switch are package assets under `/plugins/<id>/assets/`. */
     const ASSETS = {
       light: `plugins/${PACKAGE_ID}/assets/wallpaper-light.webp`,
       dark: `plugins/${PACKAGE_ID}/assets/wallpaper-dark.webp`,
+      toggleLight: `plugins/${PACKAGE_ID}/assets/toggle-light.png`,
+      toggleDark: `plugins/${PACKAGE_ID}/assets/toggle-dark.png`,
     };
+
+    /** The dark-scheme marker ui-layout toggles on `body`. */
+    const DARK_ATTRIBUTE = 'data-ds-dark-theme';
+
+    /** Filled by `apply`, so the footer can flip the host preference. */
+    const runtime = { theme: null };
 
     /** Brightness control bounds, in percent. */
     const BRIGHTNESS_MIN = 30;
@@ -46,14 +54,17 @@ window.__ModuleLoader__.load({
      * `fallback` is the transparency used until the user moves the slider.
      */
     const REGIONS = [
-      { key: 'ground', label: 'region.ground', fallback: 44 },
-      { key: 'sidebar', label: 'region.sidebar', fallback: 76 },
-      { key: 'layer', label: 'region.layer', fallback: 52 },
-      { key: 'input', label: 'region.input', fallback: 54 },
-      { key: 'menu', label: 'region.menu', fallback: 42 },
+      { key: 'ground', label: 'region.ground', fallback: 43 },
+      { key: 'sidebar', label: 'region.sidebar', fallback: 58 },
+      { key: 'layer', label: 'region.layer', fallback: 40 },
+      { key: 'input', label: 'region.input', fallback: 41 },
+      { key: 'menu', label: 'region.menu', fallback: 32 },
     ];
 
-    const VEIL_KEY = 'dsh-skin-glass-veil:veil';
+    /* v2: the shell layer came out of the stack, so the old numbers (calibrated
+       against a doubled fill) no longer mean the same thing. A new key resets
+       once instead of silently keeping a stale look. */
+    const VEIL_KEY = 'dsh-skin-glass-veil:veil:v2';
 
     const clampBrightness = (value) =>
       Math.min(BRIGHTNESS_MAX, Math.max(BRIGHTNESS_MIN, Math.round(value)));
@@ -74,7 +85,11 @@ window.__ModuleLoader__.load({
       '--dsw-specific-input-major': p(glass('input'), glass('input')),
       '--dsw-menu-surface-fill': p(glass('menu'), glass('menu')),
       '--dsw-specific-menu': p(glass('menu'), glass('menu')),
-      '--dsw-alias-bg-layer-1': p(glass('layer'), glass('layer')),
+
+      /* Layer 1 is the host's shared "secondary surface" token: nav rows, cards
+         and popovers read it, not just the right sidebar. It stays a fixed
+         glass value; the right sidebar paints its own column instead. */
+      '--dsw-alias-bg-layer-1': p('rgba(255, 255, 255, 0.58)', 'rgba(20, 24, 33, 0.58)'),
 
       '--dsw-alias-bg-layer-2': p('rgba(255, 255, 255, 0.58)', 'rgba(20, 24, 33, 0.58)'),
       '--dsw-alias-bg-layer-3': p('rgba(255, 255, 255, 0.68)', 'rgba(26, 30, 40, 0.68)'),
@@ -110,6 +125,18 @@ window.__ModuleLoader__.load({
 
     const FROST = 'blur(26px) saturate(150%)';
 
+    /**
+     * Frost for one region at a given transparency. The blur and the saturation
+     * scale with the fill that is still there, so 99% and 100% look the same:
+     * a binary switch left a full 26px frost on a 1%-opaque pane, which read as
+     * a whole-pane jump from "hazy" to "clear" between two adjacent steps.
+     */
+    const frostFor = (veil) => {
+      const keep = 1 - veil / 100;
+      if (keep <= 0) return 'none';
+      return `blur(${(26 * keep).toFixed(1)}px) saturate(${Math.round(100 + 50 * keep)}%)`;
+    };
+
     /** Per-palette glass colors; the slider owns the alpha half. */
     const PALETTE_CSS = `
 body {
@@ -118,11 +145,11 @@ body {
   --gv-layer-rgb: 255 255 255;
   --gv-input-rgb: 255 255 255;
   --gv-menu-rgb: 255 255 255;
-  --gv-ground-veil: 44;
-  --gv-sidebar-veil: 76;
-  --gv-layer-veil: 52;
-  --gv-input-veil: 54;
-  --gv-menu-veil: 42;
+  --gv-ground-veil: 43;
+  --gv-sidebar-veil: 58;
+  --gv-layer-veil: 40;
+  --gv-input-veil: 41;
+  --gv-menu-veil: 32;
 }
 
 body[data-ds-dark-theme] {
@@ -179,6 +206,21 @@ body {
   background: transparent !important;
 }
 
+/* ------------------------------------------------------------------- shell */
+/* The window shell is not the left sidebar, even though the host paints both
+   from --dsw-specific-sidebar-fill under a Windows caption. Left transparent,
+   the shell lets a fully transparent sidebar reach the raw wallpaper instead of
+   stopping on a filled plate; its caption row takes the main-area glass, so only
+   the main-area slider moves the window chrome. Specificity (0,2,1) beats the
+   host's [data-windows-titlebar] .frame rule (0,2,0); the caption rule is (0,3,2). */
+body[data-skin-glass-veil] [class*="_frame"] {
+  background: transparent;
+}
+
+html[data-windows-titlebar] body[data-skin-glass-veil] [class*="_frame"]::before {
+  background: rgb(var(--gv-ground-rgb) / calc(1 - var(--gv-ground-veil, 44) / 100));
+}
+
 /* ------------------------------------------------------------------- frost */
 /* The structural columns own the frosted pane; the tokens only make the fills
    translucent, they cannot blur what is behind them. Selectors match the
@@ -190,7 +232,19 @@ body[data-skin-glass-veil] [class*="_sidebarCol"] {
   -webkit-backdrop-filter: var(--gv-sidebar-frost, ${FROST});
 }
 
-body[data-skin-glass-veil] [class*="_rightbarCol"] > *,
+/* Right sidebar: a pane of its own. Its content paints the main-area ground
+   token (the files body and the terminal screen both use it), so the column
+   rebinds that token to transparent and owns the fill. The main-area slider
+   then stops at the column edge, and the right-sidebar slider moves only this
+   pane. The frost lives here rather than on the child panel: same rectangle,
+   one blur instead of two. */
+body[data-skin-glass-veil] [class*="_rightbarCol"] {
+  background: rgb(var(--gv-layer-rgb) / calc(1 - var(--gv-layer-veil, 40) / 100));
+  --dsw-alias-bg-base: transparent;
+  backdrop-filter: var(--gv-layer-frost, ${FROST});
+  -webkit-backdrop-filter: var(--gv-layer-frost, ${FROST});
+}
+
 body[data-skin-glass-veil] [class*="_drawerMask"] {
   backdrop-filter: var(--gv-layer-frost, ${FROST});
   -webkit-backdrop-filter: var(--gv-layer-frost, ${FROST});
@@ -230,6 +284,69 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
   padding: 4px 8px 6px;
   box-sizing: border-box;
   gap: 2px;
+}
+
+/* The footer is two separate toolbar items: the scheme switch on its own strip,
+   then the slider tools below a hairline. */
+.gv-foot {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px 6px;
+  box-sizing: border-box;
+  gap: 2px;
+}
+
+.gv-theme-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 0 8px;
+  margin-bottom: 4px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+}
+
+.gv-tools {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  gap: 2px;
+}
+
+.gv-theme-switch {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gv-theme-switch img {
+  display: block;
+  height: 30px;
+  width: auto;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28));
+  transition: transform 140ms var(--ds-ease-in-out, ease);
+}
+
+@media (hover: hover) {
+  .gv-theme-switch:hover img {
+    transform: scale(1.05);
+  }
+}
+
+.gv-theme-switch:active img {
+  transform: scale(0.97);
+}
+
+.gv-theme-switch:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
 }
 
 .gv-row {
@@ -437,7 +554,7 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
 
 @media (prefers-reduced-transparency: reduce) {
   body[data-skin-glass-veil] [class*="_sidebarCol"],
-  body[data-skin-glass-veil] [class*="_rightbarCol"] > *,
+  body[data-skin-glass-veil] [class*="_rightbarCol"],
   body[data-skin-glass-veil] [class*="_composerSeat"] [class*="_card"],
   body[data-skin-glass-veil] [class*="_composerHero"] [class*="_card"] {
     backdrop-filter: none;
@@ -542,9 +659,8 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
         for (const region of REGIONS) {
           const value = veils[region.key];
           style.setProperty(`--gv-${region.key}-veil`, String(value));
-          // A fully transparent region drops its frost too: with no fill left,
-          // a blur would still read as a haze over the wallpaper.
-          style.setProperty(`--gv-${region.key}-frost`, value >= 100 ? 'none' : FROST);
+          // The frost follows the remaining fill; at 100% it resolves to none.
+          style.setProperty(`--gv-${region.key}-frost`, frostFor(value));
         }
         return () => {
           for (const region of REGIONS) {
@@ -555,10 +671,62 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
       }, [veils]);
     }
 
+    /** True while the dark scheme is on, kept in sync with the host's marker. */
+    function useDarkMode() {
+      const [dark, setDark] = React.useState(() =>
+        typeof document === 'undefined' ? false : document.body.hasAttribute(DARK_ATTRIBUTE),
+      );
+
+      React.useEffect(() => {
+        if (typeof MutationObserver === 'undefined') return () => {};
+        const observer = new MutationObserver(() => {
+          setDark(document.body.hasAttribute(DARK_ATTRIBUTE));
+        });
+        observer.observe(document.body, { attributes: true, attributeFilter: [DARK_ATTRIBUTE] });
+        return () => observer.disconnect();
+      }, []);
+
+      return dark;
+    }
+
     /**
-     * Sidebar footer: the wallpaper brightness row plus the panel-transparency
-     * tool. The rail (56px) has no room for either track, so the whole block
-     * renders expanded only.
+     * The rendered switch: the dark artwork while the dark scheme is on, the red
+     * one in the light scheme. One click writes the opposite preference through
+     * the theme service, which also persists it in Settings > Appearance.
+     */
+    function ThemeSwitch(props) {
+      const dark = useDarkMode();
+      const label = props === undefined || props === null ? undefined : props.label;
+
+      const flip = () => {
+        const theme = runtime.theme;
+        if (theme === null || theme === undefined || typeof theme.setTheme !== 'function') return;
+        theme.setTheme(dark ? 'light' : 'dark');
+      };
+
+      return h(
+        'button',
+        {
+          className: 'gv-theme-switch',
+          type: 'button',
+          role: 'switch',
+          'aria-checked': dark,
+          'aria-label': label,
+          title: label,
+          onClick: flip,
+        },
+        h('img', {
+          src: dark ? ASSETS.toggleDark : ASSETS.toggleLight,
+          alt: '',
+          draggable: false,
+        }),
+      );
+    }
+
+    /**
+     * Sidebar footer: the theme switch, the wallpaper brightness row and the
+     * panel-transparency tool. The rail (56px) has no room for the tracks, so
+     * the whole block renders expanded only.
      */
     function SkinFooter(props) {
       const wide = props === undefined || props === null || props.wide !== false;
@@ -613,6 +781,15 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
         'div',
         { className: 'gv-foot' },
         h(
+          'div',
+          { className: 'gv-theme-bar' },
+          h(ThemeSwitch, { label: label('theme.switch', '切换深色 / 浅色模式') }),
+        ),
+
+        h(
+          'div',
+          { className: 'gv-tools' },
+          h(
           'div',
           { className: 'gv-row' },
           h(SunGlyph, null),
@@ -678,6 +855,7 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
           h('span', null, label('veil.title', '面板透明度')),
           h(ChevronGlyph, null),
         ),
+        ),
       );
     }
 
@@ -690,6 +868,9 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
       'region.layer': '右侧栏',
       'region.input': '输入卡片',
       'region.menu': '浮层菜单',
+      'theme.dark': '深色模式',
+      'theme.light': '浅色模式',
+      'theme.switch': '切换深色 / 浅色模式',
     };
 
     const en = {
@@ -701,6 +882,9 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
       'region.layer': 'Right sidebar',
       'region.input': 'Composer',
       'region.menu': 'Menus',
+      'theme.dark': 'Dark mode',
+      'theme.light': 'Light mode',
+      'theme.switch': 'Switch between dark and light mode',
     };
 
     /** Append the skin stylesheet and mark the body; returns its disposer. */
@@ -726,6 +910,8 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
     return {
       inject: ['theme', 'slots', 'locale'],
       apply(ctx) {
+        runtime.theme = ctx.theme === undefined ? null : ctx.theme;
+
         if (ctx.theme !== undefined && typeof ctx.theme.overrideTokens === 'function') {
           ctx.effect(() => ctx.theme.overrideTokens(PACKAGE_ID, TOKENS), 'glass-veil: translucent palette');
         }

@@ -1,6 +1,6 @@
 {
   "name": "dsh-skin-glass-veil",
-  "version": "0.3.1",
+  "version": "0.4.1",
   "private": true,
   "description": "Glass-veil skin for the dsh web UI: a full-screen wallpaper under the interface, frosted-glass sidebars, composer and menus, a brightness slider, and a per-region panel-transparency panel in the sidebar footer.",
   "keywords": [
