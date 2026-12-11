@@ -1,8 +1,53 @@
 # dsh-skin-glass-veil
 
-A skin for the DeepSeek Harness web UI: a full-screen wallpaper under the whole
-interface, frost on the sidebars, the composer card and the floating surfaces, a
-theme switch and two slider tools in the sidebar footer.
+![The DSH interface floating as frosted glass panels over a full-screen wallpaper](docs/preview.svg)
+
+A skin for the DeepSeek Harness (DSH) desktop and web UI: a full-screen wallpaper
+under the whole interface, frost on the sidebars, the composer card and the
+floating surfaces, a theme switch, and two slider tools in the sidebar footer.
+
+The repository is the plugin package: DSH reads `package.json`,
+`cordis.patch.yml` and `client.js` straight from the checkout, there is no build
+step and nothing to install with npm first.
+
+## Install
+
+On a machine that already runs DSH, open the sidebar's **Plugins** page, press
+**Add plugin**, and paste one of the specs below. The same string works with
+`dsh plugin add <spec>` (add `--profile <name>` when the profile is not the
+default one).
+
+- **From GitHub, pinned to a commit**
+
+  ```
+  github:MilesNing/dsh_desktop#<full 40-character commit>
+  ```
+
+  The commit must be the full SHA: pnpm resolves it, and the plugin page only
+  offers one-click updates for specs pinned that way. A branch or tag installs
+  too, but changing versions then means removing and re-installing. Git and
+  access to `github.com` are required; pnpm clones the commit and copies the
+  package out of it, so a later version is a new spec with the new SHA.
+
+- **From a clone, as a live link**
+
+  ```
+  link:C:\path\to\dsh_desktop
+  ```
+
+  The profile records the link, so edits in the clone show up after a window
+  reload and `git pull` is the update path. This is also the offline form: no
+  Git remote is contacted once the directory is there.
+
+The bundle registers one row, `skin-glass-veil`, and enables itself on install.
+Reload the window (`Ctrl+R`) and switch Appearance in Settings to see the other
+wallpaper. Removing the bundle restores the stock look completely.
+
+It targets the DSH client API shipped with desktop `0.2.2-rc.5` (theme-token
+overrides, the `sidebar.footer.action` slot, `theme/change`). A much older or
+newer host may need small adjustments.
+
+## What it does
 
 - Client half only (`client.js`): theme-token overrides, one stylesheet, and one
   slot registration into `sidebar.footer.action`.
@@ -74,5 +119,27 @@ theme switch and two slider tools in the sidebar footer.
 - Frost targets the host's CSS-module local names (`_sidebarCol`,
   `_rightbarCol`, `_composerSeat`, `_card`).
 
-Install the bundle, keep the `skin-glass-veil` row enabled, and switch Appearance
-in Settings to see the other wallpaper.
+## Layout
+
+```
+package.json         the bundle manifest (name, files, dsh.bundle/client config)
+cordis.patch.yml     the bundle patch that registers the skin-glass-veil row
+index.js             host half: empty apply(), so the row has a module
+client.js            the whole skin: tokens, stylesheet, footer tools
+assets/              wallpapers and the switch sprites
+locale/              en / zh dictionaries
+icon.svg             bundle icon
+docs/                preview.svg plus the short and long detail pages
+scripts/key_toggle.py  rebuilds the switch sprites from the two renders
+```
+
+`scripts/` is development-only and is not part of the published `files`, so the
+installed package stays at what the runtime needs.
+
+## Rebuilding the switch sprites
+
+`python scripts/key_toggle.py` re-derives `toggle-*-track.png` and
+`toggle-*-knob.png` from the two aligned renders in place. Pass `--rebuild` to
+first copy the source artwork out of the original attachment renders. The script
+is idempotent: it measures the artwork's alpha bounding box, so running it on
+already-padded files changes nothing.

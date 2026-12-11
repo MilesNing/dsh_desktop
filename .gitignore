@@ -1,0 +1,12 @@
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+*.log
+
+# Python cache from scripts/key_toggle.py
+__pycache__/
+*.pyc
+
+# Anything a local `npm`/`pnpm` run leaves behind
+node_modules/
+.pnpm-store/

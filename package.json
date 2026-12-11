@@ -14,6 +14,15 @@
     "glass"
   ],
   "license": "MIT",
+  "author": "MilesNing",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MilesNing/dsh_desktop.git"
+  },
+  "homepage": "https://github.com/MilesNing/dsh_desktop#readme",
+  "bugs": {
+    "url": "https://github.com/MilesNing/dsh_desktop/issues"
+  },
   "type": "module",
   "exports": {
     ".": "./index.js",
