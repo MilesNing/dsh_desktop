@@ -1,20 +1,27 @@
 /**
  * Glass veil — browser half.
  *
- * Four layers:
+ * Five layers:
  *
- *   - a fixed wallpaper painted by `body::before` at `z-index: -1`, so it sits
- *     under the whole application without touching the shell's DOM;
+ *   - a fixed wallpaper painted by `body::before`/`body::after` at `z-index: -1`,
+ *     so it sits under the whole application without touching the shell's DOM;
+ *     one plate per scheme, so a scheme change can dissolve between them;
  *   - a token layer through `ctx.theme.overrideTokens` whose surface values are
  *     `rgb(var(--gv-<region>-rgb) / calc(1 - var(--gv-<region>-veil) / 100))`,
  *     so one `--gv-*-veil` write on `body` retunes a whole region live;
  *   - one stylesheet adding the frost (`backdrop-filter`) to the columns and
  *     floating surfaces the tokens alone cannot blur;
  *   - two footer tools: a wallpaper brightness slider and a per-region panel
- *     transparency panel.
+ *     transparency panel, plus the scheme switch;
+ *   - a short color-fade window around every scheme change, so the panels and
+ *     labels follow the wallpaper instead of snapping.
  *
  * The light and dark wallpapers and the per-region glass colors follow the
  * color scheme through the host's `body[data-ds-dark-theme]` attribute.
+ *
+ * Motion budget: switch 210ms/260ms, wallpaper 420ms, UI colors 300ms, all
+ * skipped under `prefers-reduced-motion`. Asset URLs carry a `?v=` suffix
+ * because the host serves package assets as immutable.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-skin-glass-veil',
@@ -28,12 +35,21 @@ window.__ModuleLoader__.load({
     /** One alias override: both palettes are mandatory. */
     const p = (light, dark) => ({ light, dark });
 
-    /** Wallpapers and the theme switch are package assets under `/plugins/<id>/assets/`. */
+    /**
+     * Wallpapers and the theme switch are package assets under
+     * `/plugins/<id>/assets/`, which the host serves with
+     * `cache-control: immutable`: a URL that never changes is never fetched
+     * again, so any edit to an existing asset also needs a new path (or a `?v=`
+     * bump — the router resolves on the path alone). The switch ships as a
+     * knob-free track per scheme plus the knob itself, so it can slide.
+     */
     const ASSETS = {
       light: `plugins/${PACKAGE_ID}/assets/wallpaper-light.webp`,
       dark: `plugins/${PACKAGE_ID}/assets/wallpaper-dark.webp`,
-      toggleLight: `plugins/${PACKAGE_ID}/assets/toggle-light.png`,
-      toggleDark: `plugins/${PACKAGE_ID}/assets/toggle-dark.png`,
+      trackLight: `plugins/${PACKAGE_ID}/assets/toggle-light-track.png`,
+      trackDark: `plugins/${PACKAGE_ID}/assets/toggle-dark-track.png`,
+      knobLight: `plugins/${PACKAGE_ID}/assets/toggle-light-knob.png`,
+      knobDark: `plugins/${PACKAGE_ID}/assets/toggle-dark-knob.png`,
     };
 
     /** The dark-scheme marker ui-layout toggles on `body`. */
@@ -47,6 +63,16 @@ window.__ModuleLoader__.load({
     const BRIGHTNESS_MAX = 150;
     const BRIGHTNESS_DEFAULT = 100;
     const BRIGHTNESS_KEY = 'dsh-skin-glass-veil:brightness';
+
+    /**
+     * How long the color-fade window stays open around a scheme change. It
+     * outlives the 300ms color transition so the attribute is never pulled out
+     * mid-flight, and is short enough that hover affordances come back at once.
+     */
+    const THEME_FADE_MS = 320;
+
+    /** Pending close of the color-fade window; 0 while it is closed. */
+    let fadeTimer = 0;
 
     /**
      * One adjustable surface. `key` names the CSS variables
@@ -163,17 +189,30 @@ body[data-ds-dark-theme] {
 
     const CSS = `
 /* ---------------------------------------------------------------- wallpaper */
-/* A fixed plate under the whole application. The top and bottom of the plate
-   carry a stronger wash so the header row and the composer keep their contrast
-   where the artwork is brightest; the middle stays almost clean so the picture
-   still reads. The brightness slider multiplies the whole plate. */
-body::before {
+/* Two fixed plates under the whole application, one per scheme, sharing one
+   geometry. The top and bottom of each carry a stronger wash so the header row
+   and the composer keep their contrast where the artwork is brightest; the
+   middle stays almost clean so the picture still reads. The brightness slider
+   multiplies both plates.
+
+   They are separate layers because a scheme change has to dissolve: swapping
+   the one background-image is not animatable, while the dark plate's opacity
+   is. Both sit at the same negative z-index, so the dark plate (later in tree
+   order) covers the light one once it reaches full opacity. */
+body::before,
+body::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   filter: brightness(var(--skin-veil-brightness, 1));
+  background-size: 100% 100%, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+}
+
+body::before {
   background-image:
     linear-gradient(
       180deg,
@@ -183,12 +222,9 @@ body::before {
       rgba(255, 255, 255, 0.58) 100%
     ),
     url("${ASSETS.light}");
-  background-size: 100% 100%, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
 }
 
-body[data-ds-dark-theme]::before {
+body::after {
   background-image:
     linear-gradient(
       180deg,
@@ -198,6 +234,23 @@ body[data-ds-dark-theme]::before {
       rgba(0, 0, 0, 0.52) 100%
     ),
     url("${ASSETS.dark}");
+  opacity: 0;
+  /* Never painted in the light scheme: an opacity-0 layer still takes part in
+     compositing, and the glass panes blur through whatever is beneath them. The
+     delayed visibility transition keeps the plate alive for the dissolve and
+     then takes it out of the picture entirely. */
+  visibility: hidden;
+  transition:
+    opacity var(--gv-theme-fade, 420ms) cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s linear var(--gv-theme-fade, 420ms);
+}
+
+body[data-ds-dark-theme]::after {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--gv-theme-fade, 420ms) cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s linear 0s;
 }
 
 /* Keep the document itself out of the way so the wallpaper is the ground. */
@@ -326,21 +379,92 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
   -webkit-tap-highlight-color: transparent;
 }
 
-.gv-theme-switch img {
+/* The stage holds the two knob-free tracks on one 264x112 canvas (the light one
+   in flow sets the box, the dark one is laid over it) plus the knob, which
+   travels between the two positions the artwork draws: 28.79% for the dark
+   render's left knob, 76.14% for the light render's right one. Both tracks are
+   the same size, so the button keeps one width. */
+.gv-theme-switch .gv-stage {
+  position: relative;
   display: block;
   height: 30px;
-  width: auto;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28));
   transition: transform 140ms var(--ds-ease-in-out, ease);
 }
 
+.gv-theme-switch .gv-track {
+  display: block;
+  height: 30px;
+  width: auto;
+  transition: opacity 160ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.gv-theme-switch .gv-track-dark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+
+body[data-ds-dark-theme] .gv-track-dark {
+  opacity: 1;
+}
+
+/* The two canvases are the same size but their pills are not: the dark pill is
+   slimmer, so whatever the light render draws outside it (its red splatter)
+   would stay visible around the dark one. The light track has to leave with the
+   light scheme — the dark track on top only covers its own pill. */
+body[data-ds-dark-theme] .gv-track-light {
+  opacity: 0;
+}
+
+/* The knob is the whole assembly (disc, groove and rim), 50px of the 112px
+   canvas -> 13.39px tall at the footer's 30px stage. It rests at the dark
+   render's left position and rides to the light render's right one, with a
+   little overshoot so it settles like a physical switch. */
+.gv-theme-switch .gv-knob {
+  position: absolute;
+  top: 50%;
+  left: 28.79%;
+  width: 13.39px;
+  height: 13.39px;
+  margin: -6.7px 0 0 -6.7px;
+  transform: translateX(33.48px);
+  transition: transform 260ms cubic-bezier(0.34, 1.18, 0.64, 1);
+}
+
+body[data-ds-dark-theme] .gv-knob {
+  transform: translateX(0);
+}
+
+.gv-theme-switch .gv-knob img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 140ms linear;
+}
+
+.gv-theme-switch .gv-knob-dark {
+  opacity: 0;
+}
+
+body[data-ds-dark-theme] .gv-knob-light {
+  opacity: 0;
+}
+
+body[data-ds-dark-theme] .gv-knob-dark {
+  opacity: 1;
+}
+
 @media (hover: hover) {
-  .gv-theme-switch:hover img {
+  .gv-theme-switch:hover .gv-stage {
     transform: scale(1.05);
   }
 }
 
-.gv-theme-switch:active img {
+.gv-theme-switch:active .gv-stage {
   transform: scale(0.97);
 }
 
@@ -561,6 +685,48 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
     -webkit-backdrop-filter: none;
   }
 }
+
+/* ------------------------------------------------------- scheme transition */
+/* For a third of a second around a scheme change the application fades its own
+   colors, so panels and labels follow the wallpaper instead of snapping. The
+   window is opened by the client (an attribute on the html element) and always
+   closed again: outside it the host keeps its hover, drag and layout transitions.
+
+   The window stops at #root on purpose. The Desktop shell appends a hidden probe
+   span straight to body, paints it with --dsw-specific-sidebar-fill and forwards
+   the colour it reads to Electron's titleBarOverlay. That read happens in the
+   mutation callback, before a transition has advanced, so a body-wide fade would
+   hand the native caption strip the previous scheme's fill and leave it there
+   until the next change. Everything the fade must reach is inside the app root. */
+html[data-gv-theme-fade] #root *,
+html[data-gv-theme-fade] #root *::before,
+html[data-gv-theme-fade] #root *::after {
+  transition:
+    color 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    outline-color 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    fill 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    stroke 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    text-decoration-color 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Reduced motion: same states, no travel. Later in the sheet, so it wins on an
+   equal selector without !important. */
+@media (prefers-reduced-motion: reduce) {
+  body::after,
+  .gv-theme-switch .gv-knob,
+  .gv-theme-switch .gv-knob img,
+  .gv-theme-switch .gv-track {
+    transition-duration: 1ms;
+    transition-delay: 0s;
+  }
+
+  html[data-gv-theme-fade] #root * {
+    transition-duration: 1ms;
+  }
+}
 `;
 
     /** Sun glyph for the brightness row; paints with currentColor. */
@@ -690,9 +856,11 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
     }
 
     /**
-     * The rendered switch: the dark artwork while the dark scheme is on, the red
-     * one in the light scheme. One click writes the opposite preference through
-     * the theme service, which also persists it in Settings > Appearance.
+     * The rendered switch: a knob-free track per scheme plus one knob, so the
+     * knob slides from the dark render's left end to the light render's right
+     * end instead of the two artworks dissolving into each other. Everything is
+     * driven by the host's `body[data-ds-dark-theme]` marker, so a change made in
+     * Settings > Appearance animates exactly like this button.
      */
     function ThemeSwitch(props) {
       const dark = useDarkMode();
@@ -701,6 +869,9 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
       const flip = () => {
         const theme = runtime.theme;
         if (theme === null || theme === undefined || typeof theme.setTheme !== 'function') return;
+        // Open the color window first: the transition has to be in the
+        // before-change style for the flip to fade rather than snap.
+        startThemeFade();
         theme.setTheme(dark ? 'light' : 'dark');
       };
 
@@ -715,11 +886,38 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
           title: label,
           onClick: flip,
         },
-        h('img', {
-          src: dark ? ASSETS.toggleDark : ASSETS.toggleLight,
-          alt: '',
-          draggable: false,
-        }),
+        h(
+          'span',
+          { className: 'gv-stage' },
+          h('img', {
+            className: 'gv-track gv-track-light',
+            src: ASSETS.trackLight,
+            alt: '',
+            draggable: false,
+          }),
+          h('img', {
+            className: 'gv-track gv-track-dark',
+            src: ASSETS.trackDark,
+            alt: '',
+            draggable: false,
+          }),
+          h(
+            'span',
+            { className: 'gv-knob' },
+            h('img', {
+              className: 'gv-knob-light',
+              src: ASSETS.knobLight,
+              alt: '',
+              draggable: false,
+            }),
+            h('img', {
+              className: 'gv-knob-dark',
+              src: ASSETS.knobDark,
+              alt: '',
+              draggable: false,
+            }),
+          ),
+        ),
       );
     }
 
@@ -887,6 +1085,29 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
       'theme.switch': 'Switch between dark and light mode',
     };
 
+    /**
+     * Opens the color-fade window: while `html[data-gv-theme-fade]` is on, the
+     * stylesheet gives every element a 300ms color transition, so the glass fills
+     * and the labels move with the wallpaper instead of snapping. The marker is
+     * re-armed rather than stacked, so a burst of clicks cannot leave it behind.
+     */
+    function startThemeFade() {
+      if (typeof document === 'undefined') return;
+      document.documentElement.setAttribute('data-gv-theme-fade', '');
+      if (fadeTimer !== 0) clearTimeout(fadeTimer);
+      fadeTimer = setTimeout(finishThemeFade, THEME_FADE_MS);
+    }
+
+    /** Closes the window now; safe to call when it was never opened. */
+    function finishThemeFade() {
+      if (fadeTimer !== 0) {
+        clearTimeout(fadeTimer);
+        fadeTimer = 0;
+      }
+      if (typeof document === 'undefined') return;
+      document.documentElement.removeAttribute('data-gv-theme-fade');
+    }
+
     /** Append the skin stylesheet and mark the body; returns its disposer. */
     function installStyle() {
       if (typeof document === 'undefined') return () => {};
@@ -901,6 +1122,7 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
       root.setAttribute('data-skin-glass-veil', '');
 
       return () => {
+        finishThemeFade();
         styleElement.remove();
         if (previous === null) root.removeAttribute('data-skin-glass-veil');
         else root.setAttribute('data-skin-glass-veil', previous);
@@ -921,6 +1143,10 @@ body[data-skin-glass-veil][data-ds-dark-theme] [class*="_sidebarCol"] {
         }
 
         ctx.effect(installStyle, 'glass-veil: wallpaper and frost stylesheet');
+
+        // Any scheme change gets the same fade, not just the footer switch: the
+        // settings row and the host's own chrome write through `setTheme` too.
+        ctx.on('theme/change', startThemeFade);
 
         ctx.slots.inject('sidebar.footer.action', () =>
           ctx.slots.register(

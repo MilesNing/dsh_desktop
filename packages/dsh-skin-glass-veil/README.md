@@ -8,14 +8,40 @@ theme switch and two slider tools in the sidebar footer.
   slot registration into `sidebar.footer.action`.
 - Wallpapers in `assets/`: the light scheme uses `wallpaper-light.webp`, the dark
   scheme uses `wallpaper-dark.webp`.
-- **Theme switch** (its own strip at the top of the footer): `toggle-dark.png`
-  while the dark scheme is on, `toggle-light.png` in the light scheme. One click
-  writes the opposite preference through `ctx.theme.setTheme('light' | 'dark')`,
-  so it also persists in Settings > Appearance and swaps the wallpaper.
-  `scripts/key_toggle.py` locates the inner knob, crops each render to a band of
-  a fixed knob-to-height ratio and trims the margin, so both knobs project at the
-  same size at the same CSS height. The light render reads as the larger switch
-  because its pill is fatter around the same knob.
+- **Theme switch** (its own strip at the top of the footer): one click writes the
+  opposite preference through `ctx.theme.setTheme('light' | 'dark')`, so it also
+  persists in Settings > Appearance and swaps the wallpaper. The switch is a real
+  slider: `toggle-<scheme>-track.png` is a knob-free pill and
+  `toggle-<scheme>-knob.png` is the knob assembly (disc, groove and rim), so the
+  knob travels from the dark render's left end (28.79 % of the canvas) to the
+  light render's right end (76.14 %, a 33.48 px ride at the footer's 30 px
+  height) over 260 ms with a slight overshoot, while the two tracks dissolve over
+  160 ms. Everything is driven by the host's `body[data-ds-dark-theme]` marker, so
+  a change from the settings row animates the same way. The sprite split is why
+  the renders are padded first — see `scripts/key_toggle.py`: it locates the inner
+  knob, crops each render to a band of a fixed knob-to-height ratio, pads both onto
+  one 264×112 canvas with the knob in the exact centre, then cuts the knob out and
+  clones the pill's own texture over the socket it leaves behind. The aligned
+  renders (`toggle-light.png`, `toggle-dark.png`) stay in `assets/` as the source
+  for that script.
+- **Scheme transition**: the wallpaper is two stacked plates (`body::before` for
+  the light render, `body::after` for the dark one) and the dark plate dissolves
+  in over 420 ms; the plate is `visibility: hidden` in the light scheme, so it
+  never takes part in compositing or in what the glass panes blur through;
+  for 320 ms around the change the application root gets a 300 ms color
+  transition, so panels and labels follow the wallpaper instead of snapping. The
+  color window is an attribute on `<html>` (never left on), so hover and drag
+  transitions are untouched the rest of the time, and it stops at `#root`: the
+  Desktop shell paints a hidden body-level probe with
+  `--dsw-specific-sidebar-fill`, reads it on the next mutation and hands the
+  colour to Electron's `titleBarOverlay`, so a fade on that probe would give the
+  native window buttons the previous scheme's fill until the following change.
+  All of it collapses to 1 ms under `prefers-reduced-motion: reduce`.
+- **Asset caching**: the host serves `/plugins/<id>/assets/*` with
+  `cache-control: immutable` and the URL path as its ETag. An asset whose bytes
+  change at an unchanged URL is never fetched again, so an edited asset has to
+  move to a new path (or carry a new `?v=` — the router resolves on the path and
+  ignores the query).
 - **Brightness** slider: 30–150 %, default 100 %, writes
   `--skin-veil-brightness` on `body`, stored under
   `dsh-skin-glass-veil:brightness`.
